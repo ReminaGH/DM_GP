@@ -10,9 +10,6 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float gamepadLookSpeed = 180f;
     [SerializeField] private bool invertY;
 
-    [Tooltip("Lock and hide the cursor when play starts. Menus should unlock it.")]
-    [SerializeField] private bool lockCursorOnStart = true;
-
     private PlayerInputReader input;
     private CharacterMotor    motor;
     private FirstPersonLook   look;
@@ -28,22 +25,18 @@ public class PlayerController : MonoBehaviour
         look  = GetComponent<FirstPersonLook>();
     }
 
-    private void OnEnable() => input.JumpPressed += motor.RequestJump;
+    private void OnEnable()
+    {
+        input.JumpPressed   += motor.RequestJump;
+        input.SprintChanged += motor.SetSprinting;
+    }
 
     private void OnDisable()
     {
-        input.JumpPressed -= motor.RequestJump;
+        input.JumpPressed   -= motor.RequestJump;
+        input.SprintChanged -= motor.SetSprinting;
         motor.SetMoveDirection(Vector3.zero);
         motor.SetSprinting(false);
-    }
-
-    private void Start()
-    {
-        if (lockCursorOnStart)
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
     }
 
     private void Update()
@@ -56,6 +49,5 @@ public class PlayerController : MonoBehaviour
 
         Vector2 moveInput = input.Move;
         motor.SetMoveDirection(transform.forward * moveInput.y + transform.right * moveInput.x);
-        motor.SetSprinting(input.SprintHeld);
     }
 }

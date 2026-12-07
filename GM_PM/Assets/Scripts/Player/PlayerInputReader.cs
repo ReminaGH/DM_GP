@@ -11,10 +11,8 @@ public class PlayerInputReader : MonoBehaviour, Player_Actions.IPlayerActions
 
     public bool LookIsGamepad { get; private set; }
 
-    public bool SprintHeld { get; private set; }
-    public bool CrouchHeld { get; private set; }
-
     public event Action JumpPressed;
+    public event Action<bool> SprintChanged;
     public event Action<bool> LeftClickChanged;
     public event Action<bool> InteractChanged;
     public event Action<bool> CrouchChanged;
@@ -27,12 +25,7 @@ public class PlayerInputReader : MonoBehaviour, Player_Actions.IPlayerActions
 
     private void OnEnable() => input.Enable();
 
-    private void OnDisable()
-    {
-        input.Disable();
-        SprintHeld = false;
-        CrouchHeld = false;
-    }
+    private void OnDisable() => input.Disable();
 
     private void OnDestroy()
     {
@@ -56,14 +49,14 @@ public class PlayerInputReader : MonoBehaviour, Player_Actions.IPlayerActions
 
     public void OnSprint(InputAction.CallbackContext context)
     {
-        if (context.performed) SprintHeld = true;
-        else if (context.canceled) SprintHeld = false;
+        if (context.performed) SprintChanged?.Invoke(true);
+        else if (context.canceled) SprintChanged?.Invoke(false);
     }
 
     public void OnCrouch(InputAction.CallbackContext context)
     {
-        if (context.performed) { CrouchHeld = true; CrouchChanged?.Invoke(true); }
-        else if (context.canceled) { CrouchHeld = false; CrouchChanged?.Invoke(false); }
+        if (context.performed) CrouchChanged?.Invoke(true);
+        else if (context.canceled) CrouchChanged?.Invoke(false);
     }
 
     public void OnLeftClick(InputAction.CallbackContext context)
