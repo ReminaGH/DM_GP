@@ -136,3 +136,16 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# FMOD Studio project (local caches / per-user state)
+/[Ff]mod/**/.cache/
+/[Ff]mod/**/.unsaved/
+/[Ff]mod/**/.user/
+
+# FMOD for Unity generated files
+/[Aa]ssets/Resources/FMOD/FMODStudioCache.asset
+/[Aa]ssets/Resources/FMOD/FMODStudioCache.asset.meta
+/[Aa]ssets/Plugins/FMOD/Cache/
+/[Aa]ssets/Plugins/FMOD/Cache.meta
+/[Aa]ssets/StreamingAssets/FMODBanks/
+/[Aa]ssets/StreamingAssets/FMODBanks.meta
