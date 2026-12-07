@@ -1,10 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Movement tuning for a <see cref="CharacterMotor"/>. This is design data, shared by every
-/// character that uses the asset. Player preferences (look sensitivity, invert Y) live elsewhere.
-/// Create via Assets > Create > Character > Motor Settings.
-/// </summary>
 [CreateAssetMenu(fileName = "CharacterMotorSettings", menuName = "Character/Motor Settings")]
 public class CharacterMotorSettings : ScriptableObject
 {
