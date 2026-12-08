@@ -5,30 +5,52 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class CharacterMotor : MonoBehaviour
 {
+    /// <summary>What the motor is standing on, from the last ground probe.</summary>
+    public struct GroundInfo
+    {
+        public bool     HasGround;
+        public bool     IsStable;
+        public Vector3  Point;
+        public Vector3  Normal;
+        public Vector3  ContactNormal;
+        public float    Distance;
+        public Collider Collider;
+    }
+
+    private const int   ProbeBufferSize = 8;
+    private const float ProbeLift = 0.1f;
+    private const float ProbeRadiusScale = 0.95f;
+    private const float FaceRayHeight = 0.05f;
+    private const float FaceRayInset = 0.01f;
+    private const float UngroundTime = 0.1f;
+
     [SerializeField] private CharacterMotorSettings settings;
 
     private CharacterController controller;
+    private readonly RaycastHit[] probeHits = new RaycastHit[ProbeBufferSize];
 
-    private Vector3 moveDirection;
-    private bool sprintRequested;
-    private bool isSprinting;
-    private Vector3 horizontalVelocity;
-    private float verticalVelocity;
-    private float lastJumpRequestTime = float.NegativeInfinity;
-    private float lastGroundedTime = float.NegativeInfinity;
+    private Vector3    moveDirection;
+    private bool       sprintRequested;
+    private bool       isSprinting;
+    private Vector3    velocity;
+    private GroundInfo ground;
+    private float      ungroundUntil = float.NegativeInfinity;
+    private float      lastJumpRequestTime = float.NegativeInfinity;
+    private float      lastGroundedTime = float.NegativeInfinity;
 
-    public event Action Jumped;
+    public event Action        Jumped;
     public event Action<float> Landed;
-    public event Action<bool> SprintChanged;
+    public event Action<bool>  SprintChanged;
 
     public bool CanMove { get; set; } = true;
     public float SpeedMultiplier { get; set; } = 1f;
 
     public CharacterController Controller => controller;
     public CharacterMotorSettings Settings => settings;
-    public bool IsGrounded => controller.isGrounded;
+    public GroundInfo Ground => ground;
+    public bool IsGrounded => ground.IsStable;
     public bool IsSprinting => isSprinting;
-    public Vector3 Velocity => horizontalVelocity + Vector3.up * verticalVelocity;
+    public Vector3 Velocity => velocity;
 
     private void Awake()
     {
@@ -38,7 +60,10 @@ public class CharacterMotor : MonoBehaviour
         {
             Debug.LogError($"{name}: CharacterMotor has no CharacterMotorSettings assigned.", this);
             enabled = false;
+            return;
         }
+
+        controller.slopeLimit = settings.MaxSlopeAngle;
     }
 
     public void SetMoveDirection(Vector3 worldDirection)
@@ -51,11 +76,17 @@ public class CharacterMotor : MonoBehaviour
 
     public void RequestJump() => lastJumpRequestTime = Time.time;
 
+    public void AddVelocity(Vector3 delta)
+    {
+        velocity += delta;
+        if (delta.y > 0f)
+            Unground();
+    }
+
     public void Stop()
     {
         moveDirection = Vector3.zero;
-        horizontalVelocity = Vector3.zero;
-        verticalVelocity = 0f;
+        velocity = Vector3.zero;
         lastJumpRequestTime = float.NegativeInfinity;
     }
 
@@ -65,38 +96,80 @@ public class CharacterMotor : MonoBehaviour
             return;
 
         float dt = Time.deltaTime;
-        bool wasGrounded = controller.isGrounded;
+        if (dt <= 0f)
+            return;
 
-        if (wasGrounded)
-            lastGroundedTime = Time.time;
+        bool wasGrounded = ground.IsStable;
 
         UpdateSprinting();
 
-        float speed = (isSprinting ? settings.SprintSpeed : settings.WalkSpeed) * SpeedMultiplier;
-        Vector3 targetVelocity = CanMove ? moveDirection * speed : Vector3.zero;
-        horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, targetVelocity, settings.Acceleration * dt);
-
-        if (wasGrounded && verticalVelocity < 0f)
-            verticalVelocity = -settings.GroundSnapSpeed;
+        if (wasGrounded)
+            UpdateGroundVelocity(dt);
+        else
+            UpdateAirVelocity(dt);
 
         TryJump();
 
-        verticalVelocity += settings.Gravity * dt;
-        float fallSpeed = -verticalVelocity;
+        Vector3 velocityBeforeMove = velocity;
+        controller.Move(velocity * dt);
 
-        CollisionFlags flags = controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * dt);
+        UpdateGround(snap: wasGrounded && Time.time >= ungroundUntil);
 
-        // Stop rising when hitting a ceiling instead of sliding along it.
-        if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f)
-            verticalVelocity = 0f;
+        if (!ground.IsStable)
+            return;
 
-        if (!wasGrounded && controller.isGrounded)
-            Landed?.Invoke(fallSpeed);
+        lastGroundedTime = Time.time;
+
+        if (!wasGrounded)
+        {
+            velocity = Vector3.ProjectOnPlane(velocity, ground.Normal);
+            Landed?.Invoke(Mathf.Max(0f, -velocityBeforeMove.y));
+        }
     }
+
+    private void UpdateGroundVelocity(float dt)
+    {
+        Vector3 normal = ground.Normal;
+
+       
+        velocity = DirectionAlongSurface(velocity, normal) * velocity.magnitude;
+
+        Vector3 target = CanMove
+            ? DirectionAlongSurface(moveDirection, normal) * (moveDirection.magnitude * CurrentSpeed())
+            : Vector3.zero;
+
+        bool speedingUp = target.sqrMagnitude > velocity.sqrMagnitude && Vector3.Dot(target, velocity) >= 0f;
+        float rate = speedingUp ? settings.GroundAcceleration : settings.GroundDeceleration;
+        velocity = Vector3.MoveTowards(velocity, target, rate * dt);
+    }
+
+    private void UpdateAirVelocity(float dt)
+    {
+        Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
+        Vector3 wish = CanMove ? moveDirection * CurrentSpeed() : Vector3.zero;
+
+        Vector3 awayFromSlope = Vector3.zero;
+        if (ground.HasGround)
+        {
+            awayFromSlope = new Vector3(ground.Normal.x, 0f, ground.Normal.z).normalized;
+            float into = Vector3.Dot(wish, awayFromSlope);
+            if (into < 0f)
+                wish -= awayFromSlope * into;
+        }
+
+        float rate = wish != Vector3.zero ? settings.AirAcceleration : settings.AirDeceleration;
+        horizontal = Vector3.MoveTowards(horizontal, wish, rate * dt);
+
+        velocity = horizontal + Vector3.up * (velocity.y + settings.Gravity * dt);
+
+        if (ground.HasGround)
+            velocity = RemoveInto(velocity, ground.Normal);
+    }
+
+    private float CurrentSpeed() => (isSprinting ? settings.SprintSpeed : settings.WalkSpeed) * SpeedMultiplier;
 
     private void UpdateSprinting()
     {
-        // Sprinting only counts while actually trying to move.
         bool sprinting = CanMove && sprintRequested && moveDirection != Vector3.zero;
         if (sprinting == isSprinting)
             return;
@@ -107,16 +180,129 @@ public class CharacterMotor : MonoBehaviour
 
     private void TryJump()
     {
-        // Jump buffer: a press shortly before landing still counts.
-        // Coyote time: a jump shortly after walking off a ledge still counts.
         bool jumpBuffered = Time.time - lastJumpRequestTime <= settings.JumpBufferTime;
         bool recentlyGrounded = Time.time - lastGroundedTime <= settings.CoyoteTime;
         if (!CanMove || !jumpBuffered || !recentlyGrounded)
             return;
 
-        verticalVelocity = Mathf.Sqrt(settings.JumpHeight * -2f * settings.Gravity);
+        float jumpSpeed = Mathf.Sqrt(settings.JumpHeight * -2f * settings.Gravity);
+        velocity = new Vector3(velocity.x, jumpSpeed, velocity.z);
+
         lastJumpRequestTime = float.NegativeInfinity;
         lastGroundedTime = float.NegativeInfinity;
+        Unground();
         Jumped?.Invoke();
+    }
+
+    private void Unground()
+    {
+        ground = default;
+        ungroundUntil = Time.time + UngroundTime;
+    }
+
+    private void UpdateGround(bool snap)
+    {
+        ground = default;
+        if (Time.time < ungroundUntil)
+            return;
+
+        float groundedRange = controller.skinWidth + settings.GroundCheckDistance;
+        float range = snap ? Mathf.Max(groundedRange, settings.GroundSnapDistance) : groundedRange;
+
+        if (!ProbeGround(range, out GroundInfo info))
+            return;
+
+        if (info.Distance > groundedRange)
+        {
+            if (!info.IsStable)
+                return;
+
+            controller.Move(Vector3.down * (info.Distance - controller.skinWidth));
+            info.Distance = 0f;
+        }
+
+        ground = info;
+    }
+
+    private bool ProbeGround(float range, out GroundInfo info)
+    {
+        info = default;
+
+        float radius = controller.radius * ProbeRadiusScale;
+        Vector3 bottomSphereCenter = transform.TransformPoint(controller.center)
+                                   + Vector3.down * (controller.height * 0.5f - controller.radius);
+        Vector3 origin = bottomSphereCenter + Vector3.up * ProbeLift;
+
+        int count = Physics.SphereCastNonAlloc(origin, radius, Vector3.down, probeHits, ProbeLift + range,
+                                               settings.GroundLayers, QueryTriggerInteraction.Ignore);
+
+        int nearest = -1;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit candidate = probeHits[i];
+           
+            if (candidate.collider == controller || candidate.distance <= 0f)
+                continue;
+            if (nearest < 0 || candidate.distance < probeHits[nearest].distance)
+                nearest = i;
+        }
+
+        if (nearest < 0)
+            return false;
+
+        RaycastHit hit = probeHits[nearest];
+
+        Vector3 faceNormal = hit.normal;
+        Vector3 toCenter = bottomSphereCenter - hit.point;
+        toCenter.y = 0f;
+        Vector3 rayOrigin = hit.point + Vector3.up * FaceRayHeight + toCenter.normalized * FaceRayInset;
+        if (hit.collider.Raycast(new Ray(rayOrigin, Vector3.down), out RaycastHit faceHit, FaceRayHeight * 2f))
+            faceNormal = faceHit.normal;
+
+        bool faceStable = IsWalkable(faceNormal);
+        bool contactStable = IsWalkable(hit.normal);
+
+        info.HasGround = true;
+        info.IsStable = faceStable || contactStable;
+        info.Normal = faceStable || !contactStable ? faceNormal : hit.normal;
+        info.ContactNormal = hit.normal;
+        info.Point = hit.point;
+        info.Collider = hit.collider;
+       
+        info.Distance = hit.distance - ProbeLift - (controller.radius - radius);
+        return true;
+    }
+
+    private bool IsWalkable(Vector3 normal) => Vector3.Angle(normal, Vector3.up) <= settings.MaxSlopeAngle;
+
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        if (hit.point.y < controller.bounds.min.y + controller.stepOffset)
+            return;
+
+        velocity = RemoveInto(velocity, hit.normal);
+    }
+
+    private static Vector3 DirectionAlongSurface(Vector3 direction, Vector3 surfaceNormal)
+    {
+        Vector3 right = Vector3.Cross(direction, Vector3.up);
+        return Vector3.Cross(surfaceNormal, right).normalized;
+    }
+
+    private static Vector3 RemoveInto(Vector3 vector, Vector3 normal)
+    {
+        float into = Vector3.Dot(vector, normal);
+        return into < 0f ? vector - normal * into : vector;
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!Application.isPlaying || !ground.HasGround)
+            return;
+
+        Gizmos.color = ground.IsStable ? Color.green : Color.red;
+        Gizmos.DrawLine(ground.Point, ground.Point + ground.Normal);
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawLine(ground.Point, ground.Point + ground.ContactNormal * 0.5f);
     }
 }
