@@ -35,6 +35,10 @@ namespace GMPM.Player
             input.Dispose();
         }
 
+        public string InteractBindingDisplay =>
+            input.Player.Interact.GetBindingDisplayString(
+                InputBinding.MaskByGroup(LookIsGamepad ? "Gamepad" : "Keyboard&Mouse"));
+
         public void OnMove(InputAction.CallbackContext context) { }
 
         public void OnLook(InputAction.CallbackContext context)
