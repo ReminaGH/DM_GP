@@ -34,11 +34,16 @@ namespace GMPM.UI
             {
                 current = target;
                 currentLabel = target.GetComponent<InteractLabel>();
-                string key = inputReader != null ? inputReader.InteractBindingDisplay : "E";
-                string verb = currentLabel != null ? currentLabel.Verb : "Interact";
-                label.text = $"Press {key} to {verb}";
+                if (currentLabel != null && currentLabel.IsOverriden) label.text = currentLabel.OverridenLabel;
+                else
+                {
+                    string key = inputReader != null ? inputReader.InteractBindingDisplay : "E";
+                    string verb = currentLabel != null ? currentLabel.Verb : "Interact";
+                    label.text = $"Press {key} to {verb}";
+                }
             }
 
+            //If an interactable has no InterfaceLable then it will default to it's transform position and default text.
             Vector3 world = currentLabel != null ? currentLabel.PromptPosition : target.transform.position;
             Vector3 screen = playerCamera.WorldToScreenPoint(world);
 
