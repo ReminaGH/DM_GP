@@ -26,38 +26,32 @@ namespace GMPM.UI
         {
             interactor.TryGetTarget(out GameObject target);
 
-            bool show = target != null &&
-                        (!hideWhenBlocked || interactor.CanInteractWith(target));
-            if (!show) { Hide(); return; }
-
             if (target != current)
             {
                 current = target;
-                currentLabel = target.GetComponent<InteractLabel>();
-                if (currentLabel != null && currentLabel.IsOverriden) label.text = currentLabel.OverridenLabel;
-                else
-                {
-                    string key = inputReader != null ? inputReader.InteractBindingDisplay : "E";
-                    string verb = currentLabel != null ? currentLabel.Verb : "Interact";
-                    label.text = $"Press {key} to {verb}";
-                }
+                currentLabel = target != null ? target.GetComponent<InteractLabel>() : null;
+                if (currentLabel != null) label.text = BuildText(currentLabel);
             }
 
-            //If an interactable has no InterfaceLable then it will default to it's transform position and default text.
-            Vector3 world = currentLabel != null ? currentLabel.PromptPosition : target.transform.position;
-            Vector3 screen = playerCamera.WorldToScreenPoint(world);
+            // No InteractLabel (or a disabled one) means no prompt. The object can still be interacted with.
+            bool show = currentLabel != null && currentLabel.isActiveAndEnabled &&
+                        (!hideWhenBlocked || interactor.CanInteractWith(current));
+            if (!show) { label.gameObject.SetActive(false); return; }
 
-            if (screen.z < 0f) { Hide(); return; }
+            Vector3 screen = playerCamera.WorldToScreenPoint(currentLabel.PromptPosition);
+            if (screen.z < 0f) { label.gameObject.SetActive(false); return; }
 
             label.gameObject.SetActive(true);
             label.rectTransform.position = screen;
         }
 
-        private void Hide()
+        private string BuildText(InteractLabel interactLabel)
         {
-            current = null;
-            currentLabel = null;
-            label.gameObject.SetActive(false);
+            if (interactLabel.IsOverriden)
+                return interactLabel.OverridenLabel;
+
+            string key = inputReader != null ? inputReader.InteractBindingDisplay : "E";
+            return $"Press {key} to {interactLabel.Verb}";
         }
     }
 }
