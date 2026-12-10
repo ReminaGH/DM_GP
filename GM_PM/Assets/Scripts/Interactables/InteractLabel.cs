@@ -6,7 +6,9 @@ namespace GMPM.Interaction
     {
         [SerializeField] private string    verb = "Interact";
         [SerializeField] private Transform anchor;
+        [Tooltip("Replace the whole prompt with your own text instead of \"Press [key] to [verb]\". The key is not added for you.")]
         [SerializeField] private bool      overrideLabel;
+        [Tooltip("The exact text shown in the prompt while Override Label is ticked.")]
         [SerializeField] private string    label = "";
 
         public string Verb => verb;
