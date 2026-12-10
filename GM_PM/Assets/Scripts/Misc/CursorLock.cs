@@ -1,20 +1,23 @@
 using UnityEngine;
 
-public class CursorLock : MonoBehaviour
+namespace GMPM.Misc
 {
-    [SerializeField] private bool lockOnEnable = true;
-
-    private void OnEnable()
+    public class CursorLock : MonoBehaviour
     {
-        if (lockOnEnable)
-            SetLocked(true);
-    }
+        [SerializeField] private bool lockOnEnable = true;
 
-    private void OnDisable() => SetLocked(false);
+        private void OnEnable()
+        {
+            if (lockOnEnable)
+                SetLocked(true);
+        }
 
-    public void SetLocked(bool locked)
-    {
-        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !locked;
+        private void OnDisable() => SetLocked(false);
+
+        public void SetLocked(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
     }
 }
