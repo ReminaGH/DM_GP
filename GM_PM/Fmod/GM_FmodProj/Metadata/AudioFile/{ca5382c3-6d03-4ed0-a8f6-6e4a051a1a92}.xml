@@ -2,7 +2,7 @@
 <objects serializationModel="Studio.02.04.00">
 	<object class="AudioFile" id="{ca5382c3-6d03-4ed0-a8f6-6e4a051a1a92}">
 		<property name="assetPath">
-			<value>freesound_community-rain-and-thunder-16705.mp3</value>
+			<value>Ambience/freesound_community-rain-and-thunder-16705.mp3</value>
 		</property>
 		<property name="isStreaming">
 			<value>true</value>

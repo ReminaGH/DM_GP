@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.04.00">
+	<object class="AudioFile" id="{7e0dc93f-5941-40de-a309-262abe176d1e}">
+		<property name="assetPath">
+			<value>Interactable/freesound_community-ding-101492.mp3</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.100000000000001</value>
+		</property>
+		<property name="channelCount">
+			<value>1</value>
+		</property>
+		<property name="length">
+			<value>2.7428571428571429</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{16ff2dce-752f-442f-b184-0a3e76f7e154}</destination>
+		</relationship>
+	</object>
+</objects>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.04.00">
+	<object class="AudioFile" id="{8dcd1aaa-abcb-4aba-beb4-f70937ecfa37}">
+		<property name="assetPath">
+			<value>Interactable/u_31vnwfmzt6-ding-126626.mp3</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>1.1279999999999999</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{16ff2dce-752f-442f-b184-0a3e76f7e154}</destination>
+		</relationship>
+	</object>
+</objects>
