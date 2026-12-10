@@ -20,6 +20,7 @@ namespace GMPM.Player
         private PlayerInputReader input;
         private CharacterMotor motor;
         private FirstPersonLook look;
+        private PlayerInteractor interactor;
 
         private Vector3 headStandingPos;
 
@@ -32,6 +33,7 @@ namespace GMPM.Player
             input = GetComponent<PlayerInputReader>();
             motor = GetComponent<CharacterMotor>();
             look = GetComponent<FirstPersonLook>();
+            interactor = GetComponent<PlayerInteractor>();
 
             if (head != null)
                 headStandingPos = head.localPosition;
@@ -44,6 +46,7 @@ namespace GMPM.Player
             input.JumpPressed += motor.RequestJump;
             input.SprintChanged += motor.SetSprinting;
             input.CrouchChanged += motor.SetCrouching;
+            input.InteractChanged += OnInteractChanged;
         }
 
         private void OnDisable()
@@ -51,9 +54,19 @@ namespace GMPM.Player
             input.JumpPressed -= motor.RequestJump;
             input.SprintChanged -= motor.SetSprinting;
             input.CrouchChanged -= motor.SetCrouching;
+            input.InteractChanged -= OnInteractChanged;
             motor.SetMoveDirection(Vector3.zero);
             motor.SetSprinting(false);
             motor.SetCrouching(false);
+        }
+
+        private void OnInteractChanged(bool pressed)
+        {
+            if (pressed && interactor != null)
+            {
+                Debug.Log("Interact Pressed");
+                interactor.TryInteract();
+            }
         }
 
         private void Update()
